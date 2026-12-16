@@ -1,0 +1,49 @@
+name: Claude Review (hardcoded secrets)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request for ONE concern only: hardcoded secrets.
+            Look in the added or changed lines for passwords, API keys, access
+            tokens, private keys, connection strings with credentials, and
+            similar values written directly in the code or in config files.
+            Placeholders such as "changeme", "<token>" or values read from
+            environment variables are not findings. Ignore every other kind of
+            issue: style, bugs, tests, performance.
+
+            Get the diff with `gh pr diff ${{ github.event.pull_request.number }}`.
+            For each finding, name the file and line and say how to fix it
+            (read the value from an environment variable or a secret store).
+            Do not print the secret value itself in your comment.
+
+            Post your review as ONE comment with
+            `gh pr comment ${{ github.event.pull_request.number }} --body "..."`.
+            If you find no hardcoded secrets, post a one-line comment that says
+            "No hardcoded secrets found in this PR." so that a clean PR also
+            gets a comment.
+          claude_args: |
+            --max-turns 10
+            --tools "Bash,Read,Grep"
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep"
